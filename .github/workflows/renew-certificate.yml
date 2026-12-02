@@ -1,0 +1,125 @@
+name: Renew Let's Encrypt Certificate
+
+on:
+  # Automatic: run monthly
+  schedule:
+    # 02:00 UTC on the 1st day of every month
+    - cron: "0 2 1 * *"
+
+  # Allow manual testing
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  renew-certificate:
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # -------------------------------------------------
+      # Step 1 - Install Certbot
+      # -------------------------------------------------
+
+      - name: Install Certbot and Cloudflare Plugin
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y certbot python3-certbot-dns-cloudflare
+
+
+      # -------------------------------------------------
+      # Step 2 - Create Cloudflare credential file
+      # -------------------------------------------------
+
+      - name: Configure Cloudflare Credentials
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          mkdir -p ~/.secrets/certbot
+
+          echo "dns_cloudflare_api_token = ${CF_API_TOKEN}" \
+            > ~/.secrets/certbot/cloudflare.ini
+
+          chmod 600 ~/.secrets/certbot/cloudflare.ini
+
+
+      # -------------------------------------------------
+      # Step 3 - Request certificate from Let's Encrypt
+      # -------------------------------------------------
+
+      - name: Request Let's Encrypt Certificate
+        run: |
+          sudo certbot certonly \
+            --dns-cloudflare \
+            --dns-cloudflare-credentials ~/.secrets/certbot/cloudflare.ini \
+            --dns-cloudflare-propagation-seconds 60 \
+            --non-interactive \
+            --agree-tos \
+            --email admin@example.com \
+            -d example.com \
+            -d "*.example.com"
+
+
+      # -------------------------------------------------
+      # Step 4 - Copy certificate files
+      # -------------------------------------------------
+
+      - name: Prepare Certificate Files
+        run: |
+          sudo cp /etc/letsencrypt/live/example.com/fullchain.pem /tmp/fullchain.pem
+          sudo cp /etc/letsencrypt/live/example.com/privkey.pem /tmp/privkey.pem
+          sudo cp /etc/letsencrypt/live/example.com/cert.pem /tmp/cert.pem
+          sudo cp /etc/letsencrypt/live/example.com/chain.pem /tmp/chain.pem
+
+          sudo chown $USER:$USER /tmp/fullchain.pem
+          sudo chown $USER:$USER /tmp/privkey.pem
+          sudo chown $USER:$USER /tmp/cert.pem
+          sudo chown $USER:$USER /tmp/chain.pem
+
+
+      # -------------------------------------------------
+      # Step 5 - Login to AWS
+      # -------------------------------------------------
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+
+      # -------------------------------------------------
+      # Step 6 - Upload certificates to S3
+      # -------------------------------------------------
+
+      - name: Upload Certificates to S3
+        run: |
+          aws s3 cp /tmp/fullchain.pem \
+            s3://${{ secrets.S3_BUCKET }}/certs/example.com/fullchain.pem
+
+          aws s3 cp /tmp/privkey.pem \
+            s3://${{ secrets.S3_BUCKET }}/certs/example.com/privkey.pem
+
+          aws s3 cp /tmp/cert.pem \
+            s3://${{ secrets.S3_BUCKET }}/certs/example.com/cert.pem
+
+          aws s3 cp /tmp/chain.pem \
+            s3://${{ secrets.S3_BUCKET }}/certs/example.com/chain.pem
+
+
+      # -------------------------------------------------
+      # Step 7 - Display certificate information
+      # -------------------------------------------------
+
+      - name: Verify Certificate
+        run: |
+          openssl x509 \
+            -in /tmp/fullchain.pem \
+            -noout \
+            -subject \
+            -issuer \
+            -dates
