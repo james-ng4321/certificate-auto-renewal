@@ -58,9 +58,9 @@ jobs:
             --dns-cloudflare-propagation-seconds 60 \
             --non-interactive \
             --agree-tos \
-            --email admin@example.com \
-            -d example.com \
-            -d "*.example.com"
+            --email admin@jamesn.eu.org \
+            -d jamesn.eu.org \
+            -d "*.jamesn.eu.org"
 
 
       # -------------------------------------------------
@@ -69,10 +69,10 @@ jobs:
 
       - name: Prepare Certificate Files
         run: |
-          sudo cp /etc/letsencrypt/live/example.com/fullchain.pem /tmp/fullchain.pem
-          sudo cp /etc/letsencrypt/live/example.com/privkey.pem /tmp/privkey.pem
-          sudo cp /etc/letsencrypt/live/example.com/cert.pem /tmp/cert.pem
-          sudo cp /etc/letsencrypt/live/example.com/chain.pem /tmp/chain.pem
+          sudo cp /etc/letsencrypt/live/jamesn.eu.org/fullchain.pem /tmp/fullchain.pem
+          sudo cp /etc/letsencrypt/live/jamesn.eu.org/privkey.pem /tmp/privkey.pem
+          sudo cp /etc/letsencrypt/live/jamesn.eu.org/cert.pem /tmp/cert.pem
+          sudo cp /etc/letsencrypt/live/jamesn.eu.org/chain.pem /tmp/chain.pem
 
           sudo chown $USER:$USER /tmp/fullchain.pem
           sudo chown $USER:$USER /tmp/privkey.pem
@@ -99,16 +99,16 @@ jobs:
       - name: Upload Certificates to S3
         run: |
           aws s3 cp /tmp/fullchain.pem \
-            s3://${{ secrets.S3_BUCKET }}/certs/example.com/fullchain.pem
+            s3://${{ secrets.S3_BUCKET }}/certs/jamesn.eu.org/fullchain.pem
 
           aws s3 cp /tmp/privkey.pem \
-            s3://${{ secrets.S3_BUCKET }}/certs/example.com/privkey.pem
+            s3://${{ secrets.S3_BUCKET }}/certs/jamesn.eu.org/privkey.pem
 
           aws s3 cp /tmp/cert.pem \
-            s3://${{ secrets.S3_BUCKET }}/certs/example.com/cert.pem
+            s3://${{ secrets.S3_BUCKET }}/certs/jamesn.eu.org/cert.pem
 
           aws s3 cp /tmp/chain.pem \
-            s3://${{ secrets.S3_BUCKET }}/certs/example.com/chain.pem
+            s3://${{ secrets.S3_BUCKET }}/certs/jamesn.eu.org/chain.pem
 
 
       # -------------------------------------------------
